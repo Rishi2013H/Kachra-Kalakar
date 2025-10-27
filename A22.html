@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kachra Kalakar — Waste Collection Portal</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet (for map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root{
+      --accent1: #ff6b6b;
+      --accent2: #ffd166;
+      --accent3: #4ecdc4;
+      --bg1: linear-gradient(135deg,#0f172a 0%, #0b1220 30%, #04131a 100%);
+    }
+    html,body{height:100%;}
+    body{
+      background: radial-gradient(circle at 10% 10%, rgba(255,107,107,0.08), transparent 10%),
+                  linear-gradient(120deg,#0b1220 0%, #072033 40%, #022b2f 100%);
+      color:#eef2ff;
+      -webkit-font-smoothing:antialiased;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    .brand { font-weight:700; letter-spacing:1px; }
+    .hero{
+      background: linear-gradient(90deg, rgba(255,107,107,0.12), rgba(78,205,196,0.06));
+      border-radius:18px; padding:36px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    }
+    .card-ghost{background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04);} 
+    .btn-glow{box-shadow: 0 6px 18px rgba(78,205,196,0.12);}
+    .feature-icon{width:62px;height:62px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px}
+    .dropzone{min-height:120px;border:2px dashed rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;border-radius:12px}
+    #map{height:280px;border-radius:12px}
+    .stats .num{font-weight:700;font-size:28px}
+    footer{opacity:0.9}
+
+    /* responsive tweaks */
+    @media (max-width:767px){
+      .hero{padding:20px}
+    }
+
+    /* tiny animation */
+    .pulse{animation: pulse 2s infinite}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark px-3">
+  <div class="container-fluid">
+    <a class="navbar-brand d-flex align-items-center" href="#">
+      <div class="me-2 brand">Kachra Kalakar</div>
+      <small class="text-muted">— recycle | reward | restore</small>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMain">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link active" href="#collect">Collect</a></li>
+        <li class="nav-item"><a class="nav-link" href="#how">How it Works</a></li>
+        <li class="nav-item"><a class="nav-link" href="#stats">Stats</a></li>
+        <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container my-4">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <section class="hero card-ghost p-4">
+        <div class="d-flex align-items-start">
+          <div class="me-3">
+            <div style="width:84px;height:84px;border-radius:18px;background:linear-gradient(135deg,var(--accent1),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:36px;color:#032">
+              <i class="fa-solid fa-recycle fa-lg"></i>
+            </div>
+          </div>
+          <div class="flex-fill">
+            <h1 class="mb-1">Make waste worth something.</h1>
+            <p class="mb-2 text-muted">Kachra Kalakar collects your segregated waste, schedules pickup, and rewards you for recycling. Add a pickup request in under 60 seconds.</p>
+
+            <div class="d-flex gap-2">
+              <button id="startBtn" class="btn btn-primary btn-glow">Request Pickup</button>
+              <button id="learnBtn" class="btn btn-outline-light">Learn How</button>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="row mt-4">
+          <div class="col-md-4 text-center stats">
+            <div class="num" id="counterRequests">0</div>
+            <div class="text-muted small">Pickups Requested</div>
+          </div>
+          <div class="col-md-4 text-center stats">
+            <div class="num" id="counterKg">0</div>
+            <div class="text-muted small">Kilograms Collected</div>
+          </div>
+          <div class="col-md-4 text-center stats">
+            <div class="num" id="counterUsers">0</div>
+            <div class="text-muted small">Active Users</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="collect" class="card-ghost p-3 mt-4">
+        <h4 class="mb-3">Request a Waste Pickup</h4>
+        <form id="pickupForm" class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Name</label>
+            <input required id="name" class="form-control" placeholder="Your name">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Phone</label>
+            <input required id="phone" class="form-control" placeholder="10-digit phone number">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Waste Types (select one or more)</label>
+            <div class="d-flex flex-wrap gap-2">
+              <label class="btn btn-outline-light btn-sm">
+                <input type="checkbox" class="me-1 wasteType" value="Plastic"> Plastic
+              </label>
+              <label class="btn btn-outline-light btn-sm">
+                <input type="checkbox" class="me-1 wasteType" value="Paper"> Paper
+              </label>
+              <label class="btn btn-outline-light btn-sm">
+                <input type="checkbox" class="me-1 wasteType" value="Organic"> Organic
+              </label>
+              <label class="btn btn-outline-light btn-sm">
+                <input type="checkbox" class="me-1 wasteType" value="E-waste"> E-waste
+              </label>
+              <label class="btn btn-outline-light btn-sm">
+                <input type="checkbox" class="me-1 wasteType" value="Glass"> Glass
+              </label>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Estimated Weight (kg)</label>
+            <input required id="weight" type="number" min="0" step="0.1" class="form-control" placeholder="e.g. 2.5">
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Preferred Pickup Date & Time</label>
+            <input required id="datetime" type="datetime-local" class="form-control">
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Address</label>
+            <div class="input-group mb-2">
+              <input required id="address" class="form-control" placeholder="Type or use geolocation">
+              <button class="btn btn-outline-light" type="button" id="geoBtn" title="Use current location"><i class="fa-solid fa-location-crosshairs"></i></button>
+            </div>
+            <div id="map" class="mb-2" aria-hidden="false"></div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label">Upload Photo (optional)</label>
+            <div id="dropzone" class="dropzone mb-2" tabindex="0">Drag & drop photo here or click to choose</div>
+            <div id="preview" class="small text-muted"></div>
+          </div>
+
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-success" id="submitBtn" type="submit"><i class="fa-solid fa-paper-plane me-1"></i> Send Request</button>
+            <button class="btn btn-outline-light" type="button" id="clearBtn">Clear</button>
+            <div class="ms-auto text-muted small align-self-center">Requests are stored locally (demo).</div>
+          </div>
+        </form>
+      </section>
+
+      <section id="how" class="card-ghost p-3 mt-4">
+        <h4>How it works</h4>
+        <ol>
+          <li>Fill the pickup form and choose waste types. We accept segregated waste.</li>
+          <li>We show pickup agent locations on the map and schedule collection.</li>
+          <li>Receive digital reward points after pickup — redeem for coupons.</li>
+        </ol>
+      </section>
+
+    </div>
+
+    <div class="col-lg-5">
+      <section class="card-ghost p-3">
+        <h5>Live Dashboard</h5>
+        <canvas id="pieChart" style="max-height:220px"></canvas>
+        <div class="mt-3">
+          <h6 class="mb-1">Recent Requests</h6>
+          <ul class="list-group" id="recentList"></ul>
+        </div>
+      </section>
+
+      <section class="card-ghost p-3 mt-3">
+        <h5>Rewards</h5>
+        <p class="small text-muted">Collect points: 1 kg = 10 points. Exchange points for discounts at partner stores.</p>
+        <div id="pointsBadge" class="fs-5">You have <strong id="points">0</strong> points</div>
+      </section>
+
+      <section class="card-ghost p-3 mt-3">
+        <h5 id="stats">Quick Stats</h5>
+        <div class="row">
+          <div class="col-6">
+            <div class="small text-muted">Avg pickup time</div>
+            <div class="fw-bold">24 hrs</div>
+          </div>
+          <div class="col-6">
+            <div class="small text-muted">Coverage</div>
+            <div class="fw-bold">City-wide</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="contact" class="card-ghost p-3 mt-3">
+        <h5>Contact & Feedback</h5>
+        <form id="feedbackForm">
+          <div class="mb-2"><input id="fbName" class="form-control" placeholder="Your name"></div>
+          <div class="mb-2"><input id="fbEmail" class="form-control" placeholder="Email (optional)"></div>
+          <div class="mb-2"><textarea id="fbMsg" class="form-control" rows="3" placeholder="Message"></textarea></div>
+          <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Send</button><button class="btn btn-outline-light" id="fbClear" type="button">Clear</button></div>
+        </form>
+      </section>
+
+    </div>
+  </div>
+
+  <footer class="mt-4 text-center text-muted small">
+    Built with ❤️ for Kachra Kalakar • Demo site • Data stored locally (no server). Customize for production.
+  </footer>
+
+
+  <section id="about" class="card-ghost p-4 mt-4" style="background: linear-gradient(135deg, rgba(78,205,196,0.06), rgba(255,215,102,0.04)); border-radius:14px;">
+    <div class="d-flex align-items-center gap-3">
+      <div style="width:72px;height:72px;border-radius:14px;background:linear-gradient(135deg,#ffd166,#4ecdc4);display:flex;align-items:center;justify-content:center;font-size:28px;color:#032">
+        <i class="fa-solid fa-leaf"></i>
+      </div>
+      <div>
+        <h3 class="mb-1">About Us</h3>
+        <p class="mb-1 small text-muted">Kachra Kalakar is a community-first waste collection and recycling initiative focused on turning waste into value. We connect households with trained pickup agents, reward recyclers with points, and partner with local vendors to close the loop.</p>
+        <p class="mb-0"><strong>Made in India</strong> — Created by <strong>Rishi Pandey</strong> and <strong>Prithvi Singh Rana</strong>.</p>
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <h6>Our Mission</h6>
+      <p class="small text-muted">To make waste management easy, rewarding, and sustainable for everyone. We believe small actions by citizens add up to a cleaner, healthier nation.</p>
+    </div>
+
+    <div class="mt-3 d-flex gap-2">
+      <button class="btn btn-outline-light btn-sm">Learn more</button>
+      <button class="btn btn-primary btn-sm">Join as a volunteer</button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// --- App state (local demo) ---
+const state = {
+  requests: JSON.parse(localStorage.getItem('kk_requests') || '[]'),
+  points: parseInt(localStorage.getItem('kk_points') || '0'),
+};
+
+// --- Utilities ---
+function $(s){return document.querySelector(s)}
+function $all(s){return Array.from(document.querySelectorAll(s))}
+
+function saveState(){
+  localStorage.setItem('kk_requests', JSON.stringify(state.requests));
+  localStorage.setItem('kk_points', String(state.points));
+}
+
+// --- Map setup ---
+let map = L.map('map', {attributionControl:false}).setView([20.5937,78.9629], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+let userMarker;
+
+function setMarker(lat,lng,label){
+  if(userMarker) map.removeLayer(userMarker);
+  userMarker = L.marker([lat,lng]).addTo(map).bindPopup(label || 'Your location').openPopup();
+  map.setView([lat,lng],14);
+}
+
+// try to restore last saved location marker from last request
+if(state.requests.length){
+  const last = state.requests[state.requests.length-1];
+  if(last.lat && last.lng) setTimeout(()=> setMarker(last.lat,last.lng,last.address),400);
+}
+
+// --- Form behaviors ---
+const dropzone = $('#dropzone');
+let uploadedFile = null;
+
+// drag & drop
+['dragenter','dragover'].forEach(ev=> dropzone.addEventListener(ev, e=>{ e.preventDefault(); dropzone.classList.add('border-light'); }));
+['dragleave','drop'].forEach(ev=> dropzone.addEventListener(ev, e=>{ e.preventDefault(); dropzone.classList.remove('border-light'); }));
+
+dropzone.addEventListener('click', ()=>{
+  const ip = document.createElement('input'); ip.type='file'; ip.accept='image/*'; ip.onchange = ()=> handleFile(ip.files[0]); ip.click();
+});
+
+dropzone.addEventListener('drop', (e)=>{ if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+
+defaultPreview = () => $('#preview').innerHTML = '<div class="text-muted small">No photo uploaded</div>';
+function handleFile(f){
+  if(!f) return;
+  uploadedFile = f;
+  const url = URL.createObjectURL(f);
+  $('#preview').innerHTML = `<div class="d-flex gap-2 align-items-center"><img src="${url}" style="width:80px;height:60px;object-fit:cover;border-radius:8px"><div class="small text-wrap">${f.name} — ${(f.size/1024|0)} KB</div></div>`;
+}
+
+defaultPreview();
+
+// geolocation
+$('#geoBtn').addEventListener('click', ()=>{
+  if(!navigator.geolocation){ alert('Geolocation not supported'); return; }
+  $('#geoBtn').disabled = true; $('#geoBtn').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    setMarker(lat,lng,'Detected location');
+    $('#address').value = `Lat: ${lat.toFixed(5)}, Lon: ${lng.toFixed(5)}`;
+    $('#geoBtn').disabled = false; $('#geoBtn').innerHTML = '<i class="fa-solid fa-location-crosshairs"></i>';
+  }, err=>{ alert('Could not get location: '+err.message); $('#geoBtn').disabled=false; $('#geoBtn').innerHTML = '<i class="fa-solid fa-location-crosshairs"></i>'; });
+});
+
+// form submit
+$('#pickupForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const name = $('#name').value.trim();
+  const phone = $('#phone').value.trim();
+  const weight = parseFloat($('#weight').value) || 0;
+  const datetime = $('#datetime').value;
+  const address = $('#address').value.trim();
+  const types = $all('.wasteType').filter(i=>i.checked).map(i=>i.value);
+  if(!name||!phone||!types.length||!datetime||!address){ alert('Please fill required fields and select at least one waste type.'); return; }
+
+  const req = { id: Date.now(), name, phone, types, weight, datetime, address, createdAt: new Date().toISOString() };
+
+  // if geolocation marker exists, include lat/lng
+  if(userMarker){ const latlng = userMarker.getLatLng(); req.lat = latlng.lat; req.lng = latlng.lng; }
+
+  // store file as tiny data URL (demo only) — don't do this for large files in production
+  if(uploadedFile){
+    const reader = new FileReader();
+    reader.onload = ()=>{ req.photo = reader.result; finishRequest(req); }
+    reader.readAsDataURL(uploadedFile);
+  } else {
+    finishRequest(req);
+  }
+});
+
+function finishRequest(req){
+  state.requests.push(req);
+  state.points += Math.round((req.weight||0)*10);
+  saveState();
+  renderAll();
+  alert('Request saved! We will contact you (demo).');
+  $('#pickupForm').reset(); defaultPreview(); uploadedFile=null; userMarker && map.removeLayer(userMarker); userMarker = null;
+}
+
+// clear
+$('#clearBtn').addEventListener('click', ()=>{ if(confirm('Clear form?')){ $('#pickupForm').reset(); defaultPreview(); uploadedFile=null; } });
+
+// feedback
+$('#feedbackForm').addEventListener('submit', (e)=>{ e.preventDefault(); alert('Thanks for the feedback (demo).'); $('#feedbackForm').reset(); });
+$('#fbClear').addEventListener('click', ()=>$('#feedbackForm').reset());
+
+// clickable hero buttons
+$('#startBtn').addEventListener('click', ()=> location.hash='#collect');
+$('#learnBtn').addEventListener('click', ()=> location.hash='#how');
+
+// --- Dashboard rendering ---
+const pieCtx = document.getElementById('pieChart').getContext('2d');
+let pieChart;
+
+function renderChart(){
+  const counts = {};
+  state.requests.forEach(r=> (r.types||[]).forEach(t=> counts[t] = (counts[t]||0)+ (r.weight||1)));
+  const labels = Object.keys(counts);
+  const data = labels.map(l=>counts[l]);
+  if(!pieChart){ pieChart = new Chart(pieCtx, { type:'pie', data:{labels, datasets:[{data}] }, options:{plugins:{legend:{position:'bottom'}}} }); }
+  else{ pieChart.data.labels = labels; pieChart.data.datasets[0].data = data; pieChart.update(); }
+}
+
+function renderRecent(){
+  const list = $('#recentList'); list.innerHTML = '';
+  const last = state.requests.slice(-6).reverse();
+  if(!last.length) list.innerHTML = '<li class="list-group-item bg-transparent text-muted">No requests yet</li>';
+  last.forEach(r=>{
+    const li = document.createElement('li'); li.className='list-group-item bg-transparent d-flex justify-content-between align-items-start';
+    li.innerHTML = `<div><strong>${r.name}</strong><div class="small text-muted">${r.types.join(', ')} • ${r.weight} kg • ${new Date(r.datetime).toLocaleString()}</div></div><div class="text-end"><button class="btn btn-sm btn-outline-light viewBtn" data-id="${r.id}">View</button></div>`;
+    list.appendChild(li);
+  });
+  $all('.viewBtn').forEach(b=> b.addEventListener('click', ()=>{ const id = +b.dataset.id; const r = state.requests.find(x=>x.id===id); showRequestModal(r); }));
+}
+
+function showRequestModal(r){
+  const details = `Name: ${r.name}\nPhone: ${r.phone}\nTypes: ${r.types.join(', ')}\nWeight: ${r.weight} kg\nWhen: ${new Date(r.datetime).toLocaleString()}\nAddress: ${r.address}`;
+  alert(details);
+}
+
+function renderStats(){
+  $('#counterRequests').innerText = state.requests.length;
+  $('#counterKg').innerText = state.requests.reduce((s,r)=>s+(r.weight||0),0).toFixed(1);
+  $('#counterUsers').innerText = new Set(state.requests.map(r=>r.phone)).size;
+  $('#points').innerText = state.points;
+}
+
+function renderAll(){ renderChart(); renderRecent(); renderStats(); }
+
+renderAll();
+
+// small UX touches
+// keyboard shortcut: press P to jump to pickup
+window.addEventListener('keydown', (e)=>{ if(e.key.toLowerCase()==='p') location.hash='#collect'; });
+
+// accessibility: focus outline
+document.addEventListener('keydown', ()=> document.body.classList.add('using-keyboard'));
+
+</script>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
